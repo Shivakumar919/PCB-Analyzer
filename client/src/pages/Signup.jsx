@@ -1,98 +1,79 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import "./signup.css";
-import pcbImg from "../assets/loginsignupimg.png";
-import { signup } from "../services/authservice.js";
+// Signup page.
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { errorText } from '../api/client.js';
+import { ChipIcon } from '../components/Icons.jsx';
 
 export default function Signup() {
+  const { signup } = useAuth();
   const navigate = useNavigate();
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-
-    if (password !== confirmPassword) {
-      alert("Passwords do not match");
-      return;
-    }
-
+    setError('');
+    setBusy(true);
     try {
-      const res = await signup({
-        name,
-        email,
-        password,
-      });
-
-      alert(res.message);
-      navigate("/login");
+      await signup(form.name, form.email, form.password);
+      navigate('/dashboard');
     } catch (err) {
-      alert(err.response?.data?.message || "Signup failed");
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="signup-page">
-      <div className="signup-left">
-        <img src={pcbImg} alt="PCB Analyzer" className="signup-image" />
-
-        <div className="overlay">
-          <h1>PCB Analyzer AI</h1>
-
-          <p>
-            Upload PCB images, detect components with AI, analyze circuits,
-            and generate professional reports in seconds.
-          </p>
+    <div className="center-screen">
+      <form className="card auth-card" onSubmit={submit}>
+        <div className="auth-logo">
+          <div className="brand-mark"><ChipIcon size={17} /></div>
+          <span>PCB Analyzer AI</span>
         </div>
-      </div>
+        <h2 style={{ margin: '0 0 0.35rem' }}>Create your account</h2>
+        <p className="muted" style={{ margin: '0 0 1.25rem' }}>Start inspecting PCBs with AI and saving reports.</p>
 
-      <div className="signup-right">
-        <form className="signup-card" onSubmit={handleSubmit}>
-          <h2>Create Account</h2>
-
-          <p>Join PCB Analyzer AI today.</p>
-
+        {error && <div className="alert">{error}</div>}
+        <label className="field">
+          Name
           <input
-            type="text"
-            placeholder="Full Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            className="input"
+            required
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
-
+        </label>
+        <label className="field">
+          Email
           <input
+            className="input"
             type="email"
-            placeholder="Email Address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            required
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
-
+        </label>
+        <label className="field">
+          Password (min 6 characters)
           <input
+            className="input"
             type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            minLength={6}
+            required
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
-
-          <input
-            type="password"
-            placeholder="Confirm Password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-          />
-
-          <button type="submit">
-            Create Account
-          </button>
-
-          <div className="footer">
-            Already have an account?
-            <Link to="/login"> Login</Link>
-          </div>
-        </form>
-      </div>
+        </label>
+        <button className="btn" style={{ width: '100%' }} disabled={busy}>
+          {busy ? 'Creating account…' : 'Sign up'}
+        </button>
+        <p className="muted" style={{ textAlign: 'center', marginTop: '1rem', marginBottom: 0 }}>
+          Already registered? <Link to="/login">Log in</Link>
+        </p>
+      </form>
     </div>
   );
 }

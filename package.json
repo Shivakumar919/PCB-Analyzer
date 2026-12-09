@@ -1,0 +1,12 @@
+{
+  "name": "pcb-analyzer-ai",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Full-stack ChatGPT-style AI PCB Analyzer (React, Node.js, Express, MongoDB, JWT, Gemini AI)",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start"
+  }
+}

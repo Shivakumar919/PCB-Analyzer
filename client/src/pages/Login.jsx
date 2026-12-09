@@ -1,105 +1,69 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import "./login.css";
-import pcbImg from "../assets/loginsignupimg.png";
-import { login } from "../services/authservice.js";
+// Login page. On success JWT is stored and user enters the ChatGPT-style workspace.
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { errorText } from '../api/client.js';
+import { ChipIcon } from '../components/Icons.jsx';
 
 export default function Login() {
+  const { login } = useAuth();
   const navigate = useNavigate();
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-
-    if (!email || !password) {
-      alert("Please fill all fields");
-      return;
-    }
-
+    setError('');
+    setBusy(true);
     try {
-      const res = await login({
-        email,
-        password,
-      });
-
-      localStorage.setItem("token", res.token);
-
-      // alert("Login Successful");
-
-      navigate("/dashboard");
+      await login(form.email, form.password);
+      navigate('/dashboard');
     } catch (err) {
-      alert(err.response?.data?.message || "Login Failed");
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="login-page">
-      {/* Left Side */}
-      <div className="login-left">
-        <img
-          src={pcbImg}
-          alt="PCB Analyzer"
-          className="login-image"
-        />
-
-        <div className="overlay">
-          <h1>Welcome Back</h1>
-
-          <p>
-            Continue your PCB analysis with AI. Detect components,
-            analyze circuits, and manage your saved reports.
-          </p>
+    <div className="center-screen">
+      <form className="card auth-card" onSubmit={submit}>
+        <div className="auth-logo">
+          <div className="brand-mark"><ChipIcon size={17} /></div>
+          <span>PCB Analyzer AI</span>
         </div>
-      </div>
+        <h2 style={{ margin: '0 0 0.35rem' }}>Welcome back</h2>
+        <p className="muted" style={{ margin: '0 0 1.25rem' }}>Sign in to access your PCB analysis history.</p>
 
-      {/* Right Side */}
-      <div className="login-right">
-        <form className="login-card" onSubmit={handleSubmit}>
-          <h2>Login</h2>
-
-          <p>Sign in to your PCB Analyzer account.</p>
-
+        {error && <div className="alert">{error}</div>}
+        <label className="field">
+          Email
           <input
+            className="input"
             type="email"
-            placeholder="Email Address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
             required
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
-
+        </label>
+        <label className="field">
+          Password
           <input
+            className="input"
             type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
             required
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
-
-          <Link
-            to="/forgot-password"
-            className="forgot-link"
-          >
-            Forgot Password?
-          </Link>
-
-          <button
-            type="submit"
-            className="login-btn"
-          >
-            Login
-          </button>
-
-          <div className="footer">
-            Don't have an account?
-            <Link to="/signup" className="signup-link">
-              {" "}
-              Sign Up
-            </Link>
-          </div>
-        </form>
-      </div>
+        </label>
+        <button className="btn" style={{ width: '100%' }} disabled={busy}>
+          {busy ? 'Signing in…' : 'Log in'}
+        </button>
+        <p className="muted" style={{ textAlign: 'center', marginTop: '1rem', marginBottom: 0 }}>
+          Don&apos;t have an account? <Link to="/signup">Sign up</Link>
+        </p>
+      </form>
     </div>
   );
 }
