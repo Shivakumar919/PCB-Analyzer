@@ -20,7 +20,7 @@ import { isDemoMode } from './utils/gemini.js';
 const app = express();
 
 // CORS: allow React dev server (localhost & 127.0.0.1). CHANGE: add more origins in CLIENT_URL.
-const defaultOrigins = 'http://localhost:5173,http://127.0.0.1:5173';
+const defaultOrigins = 'http://127.0.0.1:5000,http://127.0.0.1:5173';
 const origins = (process.env.CLIENT_URL || defaultOrigins)
   .split(',')
   .map((s) => s.trim())

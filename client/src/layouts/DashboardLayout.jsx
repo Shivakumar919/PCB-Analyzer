@@ -1,10 +1,10 @@
 // ---------------------------------------------------------------------------
 // ChatGPT-style Sidebar + Main Canvas Shell.
 // Includes: New Analysis CTA, searchable chronological History (Today /
-// Yesterday / Previous 7 Days / Older), inline rename, PDF export, delete,
-// theme switcher, and user profile menu.
+// Yesterday / Previous 7 Days / Older), previous search history dropdown,
+// inline rename, PDF export, delete, theme switcher, and user profile menu.
 // ---------------------------------------------------------------------------
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useHistory } from '../context/HistoryContext.jsx';
@@ -26,6 +26,8 @@ import {
   TrashIcon,
 } from '../components/Icons.jsx';
 
+const MAX_RECENT_SEARCHES = 8;
+
 function groupSessionsByDate(sessions) {
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -43,6 +45,12 @@ function groupSessionsByDate(sessions) {
   return Object.entries(groups).filter(([, list]) => list.length > 0);
 }
 
+function getSessionSearchText(session) {
+  return `${session.title || ''} ${session.analysis?.originalName || ''} ${session.analysis?.boardType || ''}`
+    .trim()
+    .toLowerCase();
+}
+
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const { sessions, loading, renameSession, deleteSession } = useHistory();
@@ -53,17 +61,110 @@ export default function DashboardLayout() {
 
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 860);
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [recentSearches, setRecentSearches] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
+
+  const searchBoxRef = useRef(null);
+  const storageKey = `pcb_recent_searches_${user?._id || user?.email || 'guest'}`;
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(saved)) setRecentSearches(saved);
+    } catch {
+      setRecentSearches([]);
+    }
+  }, [storageKey]);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  const saveRecentSearch = (term) => {
+    const cleaned = term.trim();
+    if (!cleaned) return;
+    setRecentSearches((prev) => {
+      const next = [
+        cleaned,
+        ...prev.filter((item) => item.toLowerCase() !== cleaned.toLowerCase()),
+      ].slice(0, MAX_RECENT_SEARCHES);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        /* ignore storage quota issues */
+      }
+      return next;
+    });
+  };
+
+  const clearRecentSearches = (e) => {
+    e.stopPropagation();
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return sessions;
-    return sessions.filter((s) => {
-      const hay = `${s.title} ${s.analysis?.originalName || ''} ${s.analysis?.boardType || ''}`.toLowerCase();
-      return hay.includes(q);
-    });
+    return sessions.filter((s) => getSessionSearchText(s).includes(q));
   }, [sessions, query]);
+
+  const visibleRecentSearches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return recentSearches;
+    return recentSearches.filter((item) => item.toLowerCase().includes(q));
+  }, [recentSearches, query]);
+
+  const findMatchingSession = (term) => {
+    const q = term.trim().toLowerCase();
+    if (!q) return null;
+    return (
+      sessions.find((s) => (s.title || '').toLowerCase() === q) ||
+      sessions.find((s) => (s.title || '').toLowerCase().includes(q)) ||
+      sessions.find((s) => getSessionSearchText(s).includes(q)) ||
+      null
+    );
+  };
+
+  const handleSelectPreviousSearch = (term) => {
+    setQuery(term);
+    saveRecentSearch(term);
+    setSearchFocused(false);
+
+    const match = findMatchingSession(term);
+    if (match?._id) {
+      navigate(`/c/${match._id}`);
+      closeOnMobile();
+    }
+  };
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      const trimmed = query.trim();
+      if (!trimmed) return;
+      saveRecentSearch(trimmed);
+      setSearchFocused(false);
+      const match = findMatchingSession(trimmed);
+      if (match?._id) {
+        navigate(`/c/${match._id}`);
+        closeOnMobile();
+      }
+    } else if (e.key === 'Escape') {
+      setSearchFocused(false);
+    }
+  };
 
   const grouped = useMemo(() => groupSessionsByDate(filtered), [filtered]);
 
@@ -155,7 +256,7 @@ export default function DashboardLayout() {
           </NavLink>
         </nav>
 
-        <div className="sidebar-search-wrap">
+        <div className="sidebar-search-wrap" ref={searchBoxRef} style={{ position: 'relative' }}>
           <span className="sidebar-search-icon">
             <SearchIcon size={14} />
           </span>
@@ -164,8 +265,53 @@ export default function DashboardLayout() {
             className="sidebar-search"
             placeholder="Search history…"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => setSearchFocused(true)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSearchFocused(true);
+            }}
+            onKeyDown={handleSearchKeyDown}
           />
+
+          {searchFocused && visibleRecentSearches.length > 0 && (
+            <div className="recent-searches-dropdown" role="listbox" aria-label="Previous searches">
+              <div className="recent-searches-header">
+                <span>Previous searches</span>
+                <button
+                  type="button"
+                  className="recent-searches-clear"
+                  onClick={clearRecentSearches}
+                >
+                  Clear
+                </button>
+              </div>
+              {visibleRecentSearches.map((term) => {
+                const matchedSession = findMatchingSession(term);
+                return (
+                  <button
+                    key={term}
+                    type="button"
+                    className="recent-search-item"
+                    onClick={() => handleSelectPreviousSearch(term)}
+                    title={
+                      matchedSession?.title
+                        ? `Open "${matchedSession.title}"`
+                        : `Search "${term}"`
+                    }
+                  >
+                    <SearchIcon size={12} />
+                    <span className="recent-search-title">{term}</span>
+                    {matchedSession?.title &&
+                      matchedSession.title.toLowerCase() !== term.toLowerCase() && (
+                        <span className="recent-search-session-hint">
+                          {matchedSession.title}
+                        </span>
+                      )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="history-scroll">
@@ -188,6 +334,8 @@ export default function DashboardLayout() {
                       className={`history-item ${active ? 'active' : ''}`}
                       onClick={() => {
                         if (editingId !== s._id) {
+                          if (s.title) saveRecentSearch(s.title);
+                          setSearchFocused(false);
                           navigate(`/c/${s._id}`);
                           closeOnMobile();
                         }

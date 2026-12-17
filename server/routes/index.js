@@ -10,6 +10,7 @@ import { asyncHandler as h } from '../middleware/error.js';
 import * as auth from '../controllers/authController.js';
 import * as up from '../controllers/uploadController.js';
 import * as an from '../controllers/analyzeController.js';
+import * as insp from '../controllers/inpectioncontrol.js';
 import * as chat from '../controllers/chatController.js';
 import * as hist from '../controllers/historyController.js';
 import * as rep from '../controllers/reportController.js';
@@ -31,6 +32,8 @@ r.get('/image/:id', h(up.getImage));
 
 r.post('/analyze', h(an.analyze));
 r.get('/analysis/:id', h(an.getAnalysis));
+
+r.post('/inspections', h(insp.createInspection));
 
 r.get('/history', h(hist.listHistory));
 r.get('/history/:id', h(hist.getSession));

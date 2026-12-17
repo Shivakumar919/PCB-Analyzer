@@ -29,6 +29,13 @@ api.interceptors.response.use(
 );
 
 // Turns any axios error into a human readable message.
-export const errorText = (err) => err.response?.data?.message || err.message || 'Something went wrong';
+export const errorText = (err) =>
+  err.response?.data?.message || err.response?.data?.error || err.message || 'Something went wrong';
+
+// Runs Zod-validated PCB inspection on the backend (/api/inspections).
+export const runPcbInspection = async ({ boardId, inspectionNotes }) => {
+  const { data } = await api.post('/inspections', { boardId, inspectionNotes });
+  return data.inspection;
+};
 
 export default api;
